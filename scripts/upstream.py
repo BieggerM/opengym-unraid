@@ -48,6 +48,15 @@ def needs_rebuild(published, api, web, revision):
             or published.get("org.opencontainers.image.revision") != revision)
 
 
+def release_version(api, web):
+    if api and web and api != web:
+        raise RuntimeError(f"Upstream latest releases do not match yet: API={api}, web={web}. "
+                           "Retry after the upstream release finishes.")
+    if api and api == web and re.fullmatch(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)", api):
+        return api
+    return ""
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--published-image", default="ghcr.io/bieggerm/opengym-unraid:latest")
@@ -59,8 +68,7 @@ def main():
         digest = amd64_digest(inspect(repository + ":latest", "Manifest"))
         images[component] = repository + "@" + digest
         versions[component] = labels(images[component]).get("org.opencontainers.image.version")
-    if versions["api"] and versions["web"] and versions["api"] != versions["web"]:
-        raise RuntimeError(f"Upstream latest releases do not match yet: {versions}. Retry after the upstream release finishes.")
+    version = release_version(versions["api"], versions["web"])
     try:
         published = labels(args.published_image)
     except subprocess.CalledProcessError:
@@ -69,6 +77,7 @@ def main():
         published = {}
     output = {
         "api_image": images["api"], "web_image": images["web"],
+        "release_version": version,
         "changed": str(needs_rebuild(published, images["api"], images["web"], args.revision)).lower(),
     }
     print(json.dumps(output, indent=2))

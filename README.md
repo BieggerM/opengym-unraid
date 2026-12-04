@@ -26,7 +26,14 @@ When either upstream image changes, it:
 3. Tests signup, admin access, data persistence across container replacement, sessions,
    proxying, assets, URL prefixes, healthchecks, service failure and clean shutdown.
 4. Publishes the **exact tested image** to `ghcr.io/bieggerm/opengym-unraid:latest` and a unique
-   `sha-...` rollback tag. A failed build or test leaves the published image unchanged.
+   `sha-...` rollback tag. If both upstream images report the same stable `X.Y.Z` version,
+   the workflow also publishes that version tag on its first successful build. A failed build
+   or test leaves the published image unchanged.
+
+To pin a release in Unraid, set **Repository** to a published version such as
+`ghcr.io/bieggerm/opengym-unraid:1.4.6`. The workflow keeps existing version tags on their
+original builds. Packaging fixes for the same upstream release continue to go to `latest`
+and get their own `sha-...` tags.
 
 No merge of upstream source is involved. Pull requests build and test only. Main-branch
 pushes also publish once automatic publication is enabled. Updating the running container

@@ -55,11 +55,13 @@ jobs:
         env:
           API_IMAGE: ${{ steps.upstream.outputs.api_image }}
           WEB_IMAGE: ${{ steps.upstream.outputs.web_image }}
+          UPSTREAM_VERSION: ${{ steps.upstream.outputs.release_version }}
           IMAGE_VERSION: ${{ steps.image.outputs.version }}
         run: |
           docker build --pull -f unraid/Dockerfile -t opengym-unraid:test \
             --build-arg OPENGYM_API_IMAGE="$API_IMAGE" \
             --build-arg OPENGYM_WEB_IMAGE="$WEB_IMAGE" \
+            --build-arg OPENGYM_VERSION="${UPSTREAM_VERSION:-latest}" \
             --build-arg VERSION="$IMAGE_VERSION" \
             --build-arg VCS_REF="$GITHUB_SHA" \
             --build-arg SOURCE_URL="https://github.com/$GITHUB_REPOSITORY" .
@@ -88,8 +90,21 @@ jobs:
         env:
           IMAGE: ${{ steps.image.outputs.name }}
           VERSION: ${{ steps.image.outputs.version }}
+          UPSTREAM_VERSION: ${{ steps.upstream.outputs.release_version }}
         run: |
           docker tag opengym-unraid:test "$IMAGE:$VERSION"
           docker push "$IMAGE:$VERSION"
+          if [[ -n "$UPSTREAM_VERSION" ]]; then
+            release_image="$IMAGE:$UPSTREAM_VERSION"
+            if result=$(docker buildx imagetools inspect "$release_image" 2>&1); then
+              echo "Keeping existing release tag $release_image"
+            elif [[ "$result" == "ERROR: $release_image: not found" ]]; then
+              docker tag opengym-unraid:test "$release_image"
+              docker push "$release_image"
+            else
+              printf '%s\n' "$result" >&2
+              exit 1
+            fi
+          fi
           docker tag opengym-unraid:test "$IMAGE:latest"
           docker push "$IMAGE:latest"

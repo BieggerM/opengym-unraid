@@ -1,5 +1,5 @@
 import unittest
-from upstream import amd64_digest, needs_rebuild
+from upstream import amd64_digest, needs_rebuild, release_version
 
 
 class UpdateDetection(unittest.TestCase):
@@ -19,6 +19,14 @@ class UpdateDetection(unittest.TestCase):
 
     def test_first_publication_builds(self):
         self.assertTrue(needs_rebuild({}, "api@old", "web@old", "commit-a"))
+
+    def test_release_tag_requires_matching_stable_labels(self):
+        self.assertEqual(release_version("1.4.6", "1.4.6"), "1.4.6")
+        self.assertEqual(release_version("1.4.6", None), "")
+        self.assertEqual(release_version("1.4.6-rc.1", "1.4.6-rc.1"), "")
+        self.assertEqual(release_version("latest", "latest"), "")
+        with self.assertRaises(RuntimeError):
+            release_version("1.4.6", "1.4.5")
 
     def test_selects_amd64_and_ignores_attestations(self):
         digest = "sha256:" + "a" * 64
