@@ -111,6 +111,15 @@ if later registrations should require an invitation.
 slash. Leave it empty when the proxy strips the prefix. `ORIGIN` never includes that path.
 For the full application reference, see [upstream self-hosting](https://github.com/DuarteSantos8/openGym/blob/main/docs/SELF_HOSTING.md).
 
+Optional features exposed in `templates/opengym.xml`:
+- `MCP=1`, `MCP_BACKEND`, `MCP_PORT`, and `API_TOKENS=1` enable [MCP over HTTPS](https://github.com/DuarteSantos8/openGym/blob/main/docs/MCP_REMOTE.md).
+  When pairing with the standalone `templates/opengym-mcp.xml` (`ghcr.io/duartesantos8/opengym-mcp:latest`)
+  container on Unraid, place both containers on the same custom Docker network, set
+  `MCP_BACKEND` to the MCP container name (e.g. `openGym-MCP`), and set `OPENGYM_API_URL` on
+  the MCP container to `http://openGym:3000`.
+- `TRAINERS=1` enables trainers, gym leads, and gyms.
+- `LIBRARY=1` enables the community library for sharing exercises, routines, and sounds.
+
 The API keeps upstream's root/coach privilege separation; nginx workers use the nginx user.
 There is no PUID/PGID support, privileged mode, host networking or Docker socket requirement.
 Internal port `3000` is not published. The entrypoint fixes internal API/proxy ports, `DATA_DIR`,

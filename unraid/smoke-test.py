@@ -36,10 +36,13 @@ def main():
                 data = json.loads(data)
             return data, response.headers
 
-    def start(prefix=""):
+    def start(prefix="", extra_env=()):
+        env_args = []
+        for item in extra_env:
+            env_args.extend(["-e", item])
         docker("run", "-d", "--name", name, "-p", f"127.0.0.1:{port}:8080",
                "-v", f"{volume}:/data", "-e", f"ORIGIN={origin}",
-               "-e", "RP_ID=127.0.0.1", "-e", f"BASE_PATH={prefix}", image)
+               "-e", "RP_ID=127.0.0.1", "-e", f"BASE_PATH={prefix}", *env_args, image)
         deadline = time.monotonic() + 45
         while time.monotonic() < deadline:
             try:
@@ -113,7 +116,14 @@ def main():
 
         invalid = docker("run", "--rm", "-e", "BASE_PATH=gym", image, check=False)
         assert invalid.returncode != 0 and 'does not start with' in invalid.stderr
-        print("PASS: invalid URL prefix is rejected; SIGTERM shuts down cleanly", flush=True)
+
+        # Ensure external MCP_BACKEND and MCP_PORT overrides survive entrypoint rendering.
+        start(extra_env=("MCP_BACKEND=opengym-mcp", "MCP_PORT=3199"))
+        rendered = docker("exec", name, "cat", "/etc/nginx/http.d/default.conf").stdout
+        assert "http://opengym-mcp:3199" in rendered
+        stopped_cleanly()
+        remove()
+        print("PASS: invalid URL prefix is rejected; external MCP_BACKEND/MCP_PORT respected; SIGTERM shuts down cleanly", flush=True)
     except BaseException:
         print(docker("logs", name, check=False).stdout, file=sys.stderr)
         print(docker("logs", name, check=False).stderr, file=sys.stderr)

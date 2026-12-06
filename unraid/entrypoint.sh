@@ -4,8 +4,8 @@ set -Eeuo pipefail
 # Fixed internal ports keep the Unraid template and healthcheck consistent.
 export DATA_DIR=/data PORT=3000 NGINX_PORT=8080 BACKEND=127.0.0.1
 export TRUST_PROXY=1 RESOLVER=127.0.0.11
-# The upstream web template expects optional MCP settings even in a single-container install.
-export MCP_BACKEND=127.0.0.1 MCP_PORT=3100
+# Default to loopback unless pointed at an external opengym-mcp container.
+export MCP_BACKEND="${MCP_BACKEND:-127.0.0.1}" MCP_PORT="${MCP_PORT:-3100}"
 export BASE_PATH="${BASE_PATH:-}" CF_CONNECTING_IP="${CF_CONNECTING_IP:-}"
 export MEDIA_UPLOAD_MAX="${MEDIA_UPLOAD_MAX:-48m}"
 export CONTENT_SECURITY_POLICY="${CONTENT_SECURITY_POLICY:-$(cat /etc/opengym/content-security-policy)}"
