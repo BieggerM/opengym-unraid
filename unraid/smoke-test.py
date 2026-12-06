@@ -96,19 +96,29 @@ def main():
         assert b"<html" in page.lower()
         # Run Docker's actual healthcheck for this prefix too.
         probe = docker("image", "inspect", "-f", "{{json .Config.Healthcheck.Test}}", image)
-        command = json.loads(probe.stdout)
-        assert command[0] == "CMD-SHELL"
-        docker("exec", name, "sh", "-c", command[1])
+        hc_test = json.loads(probe.stdout)
+        assert hc_test[0] == "CMD-SHELL"
+        docker("exec", name, "sh", "-c", hc_test[1])
         print("PASS: data and session survive replacement; /gym and image healthcheck work", flush=True)
         stopped_cleanly()
         remove()
 
-        for service, command in [
-            ("API", 'kill -KILL "$(pgrep -x node)"'),
-            ("nginx", 'kill -KILL "$(cat /run/nginx/nginx.pid)"'),
+        for service, extra, kill_cmd in [
+            ("API", (), 'kill -KILL "$(pgrep -f "server\\.js")"'),
+            ("nginx", (), 'kill -KILL "$(cat /run/nginx/nginx.pid)"'),
+            ("MCP", ("MCP=1",), 'kill -KILL "$(pgrep -f "src/http\\.js")"'),
         ]:
-            start()
-            docker("exec", name, "bash", "-c", command)
+            start(extra_env=extra)
+            if service == "MCP":
+                deadline = time.monotonic() + 15
+                while time.monotonic() < deadline:
+                    try:
+                        request("/mcp", method="POST")
+                    except urllib.error.HTTPError as exc:
+                        if exc.code == 401:
+                            break
+                    time.sleep(0.2)
+            docker("exec", name, "bash", "-c", kill_cmd)
             result = docker("wait", name).stdout.strip()
             assert result != "0", f"{service} failure did not fail the container"
             remove()
@@ -123,7 +133,32 @@ def main():
         assert "http://opengym-mcp:3199" in rendered
         stopped_cleanly()
         remove()
-        print("PASS: invalid URL prefix is rejected; external MCP_BACKEND/MCP_PORT respected; SIGTERM shuts down cleanly", flush=True)
+
+        # Verify bundled MCP server end-to-end when MCP=1.
+        start(extra_env=("MCP=1",))
+        oauth_meta, _ = request("/.well-known/oauth-protected-resource/mcp")
+        assert oauth_meta["resource"] == f"{origin}/mcp"
+        token_resp, _ = request("/api/tokens", {"name": "smoke", "scopes": {"plans": "view"}})
+        token = token_resp["token"]
+        mcp_req = urllib.request.Request(
+            origin + "/mcp",
+            data=json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}).encode(),
+            headers={
+                "Origin": origin,
+                "Content-Type": "application/json",
+                "Accept": "application/json, text/event-stream",
+                "Authorization": f"Bearer {token}",
+            },
+            method="POST",
+        )
+        with client.open(mcp_req, timeout=10) as response:
+            mcp_data = json.loads(response.read())
+        tool_names = [tool["name"] for tool in mcp_data["result"]["tools"]]
+        assert "list_routines" in tool_names
+        docker("exec", name, "sh", "-c", hc_test[1])
+        stopped_cleanly()
+        remove()
+        print("PASS: invalid URL prefix rejected; external/bundled MCP and SIGTERM work", flush=True)
     except BaseException:
         print(docker("logs", name, check=False).stdout, file=sys.stderr)
         print(docker("logs", name, check=False).stderr, file=sys.stderr)

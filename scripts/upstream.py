@@ -42,17 +42,19 @@ def labels(reference):
     return image.get("config", {}).get("Labels") or {}
 
 
-def needs_rebuild(published, api, web, revision):
+def needs_rebuild(published, api, web, mcp, revision):
     return (published.get("io.opengym.upstream.api") != api
             or published.get("io.opengym.upstream.web") != web
+            or published.get("io.opengym.upstream.mcp") != mcp
             or published.get("org.opencontainers.image.revision") != revision)
 
 
-def release_version(api, web):
-    if api and web and api != web:
-        raise RuntimeError(f"Upstream latest releases do not match yet: API={api}, web={web}. "
+def release_version(api, web, mcp):
+    present = [v for v in (api, web, mcp) if v]
+    if len(set(present)) > 1:
+        raise RuntimeError(f"Upstream latest releases do not match yet: API={api}, web={web}, MCP={mcp}. "
                            "Retry after the upstream release finishes.")
-    if api and api == web and re.fullmatch(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)", api):
+    if api and api == web == mcp and re.fullmatch(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)", api):
         return api
     return ""
 
@@ -63,12 +65,12 @@ def main():
     parser.add_argument("--revision", default=os.environ.get("GITHUB_SHA", "local"))
     args = parser.parse_args()
     images, versions = {}, {}
-    for component in ("api", "web"):
+    for component in ("api", "web", "mcp"):
         repository = UPSTREAM + component
         digest = amd64_digest(inspect(repository + ":latest", "Manifest"))
         images[component] = repository + "@" + digest
         versions[component] = labels(images[component]).get("org.opencontainers.image.version")
-    version = release_version(versions["api"], versions["web"])
+    version = release_version(versions["api"], versions["web"], versions["mcp"])
     try:
         published = labels(args.published_image)
     except subprocess.CalledProcessError:
@@ -76,9 +78,9 @@ def main():
         # than incorrectly claiming that it is up to date. Publication still has to succeed.
         published = {}
     output = {
-        "api_image": images["api"], "web_image": images["web"],
+        "api_image": images["api"], "web_image": images["web"], "mcp_image": images["mcp"],
         "release_version": version,
-        "changed": str(needs_rebuild(published, images["api"], images["web"], args.revision)).lower(),
+        "changed": str(needs_rebuild(published, images["api"], images["web"], images["mcp"], args.revision)).lower(),
     }
     print(json.dumps(output, indent=2))
     if os.environ.get("GITHUB_OUTPUT"):

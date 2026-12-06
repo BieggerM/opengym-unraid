@@ -19,18 +19,37 @@ nginx -t
 
 api_pid=''
 web_pid=''
+mcp_pid=''
+
+is_true() {
+    case "${1,,}" in
+        1|true|yes|on) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+is_loopback() {
+    case "${1}" in
+        127.0.0.1|localhost|::1) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
 stop_services() {
     trap '' TERM INT
     # QUIT lets nginx finish in-flight requests; TERM stops Node as upstream does.
     if [[ -n "$web_pid" ]]; then kill -QUIT "$web_pid" 2>/dev/null || true; fi
+    if [[ -n "$mcp_pid" ]]; then kill -TERM "$mcp_pid" 2>/dev/null || true; fi
     if [[ -n "$api_pid" ]]; then kill -TERM "$api_pid" 2>/dev/null || true; fi
     # Bound graceful shutdown so Docker's stop deadline is not exceeded.
     (
         sleep 5
         if [[ -n "$web_pid" ]]; then kill -KILL "$web_pid" 2>/dev/null || true; fi
+        if [[ -n "$mcp_pid" ]]; then kill -KILL "$mcp_pid" 2>/dev/null || true; fi
         if [[ -n "$api_pid" ]]; then kill -KILL "$api_pid" 2>/dev/null || true; fi
     ) &
     local timeout_pid=$!
+    if [[ -n "$mcp_pid" ]]; then wait "$mcp_pid" 2>/dev/null || true; fi
     if [[ -n "$api_pid" ]]; then wait "$api_pid" 2>/dev/null || true; fi
     if [[ -n "$web_pid" ]]; then wait "$web_pid" 2>/dev/null || true; fi
     kill "$timeout_pid" 2>/dev/null || true
@@ -44,9 +63,22 @@ api_pid=$!
 nginx -g 'daemon off;' &
 web_pid=$!
 
+if is_true "${MCP:-0}" && is_loopback "$MCP_BACKEND"; then
+    (
+        cd /opt/opengym-mcp/mcp
+        export OPENGYM_API_URL="http://127.0.0.1:${PORT}"
+        exec su-exec node node src/http.js
+    ) &
+    mcp_pid=$!
+fi
+
 # A failed service must fail the container so Unraid's restart policy can recover it.
+pids=("$api_pid" "$web_pid")
+if [[ -n "$mcp_pid" ]]; then
+    pids+=("$mcp_pid")
+fi
 status=0
-wait -n "$api_pid" "$web_pid" || status=$?
+wait -n "${pids[@]}" || status=$?
 echo "openGym: a service exited (status $status); stopping the container" >&2
 stop_services
 (( status != 0 )) || status=1
