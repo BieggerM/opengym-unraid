@@ -7,8 +7,8 @@ images during the Docker build. Upstream project: https://github.com/DuarteSanto
 
 ```text
 upstream opengym-api:latest ─┐
-                            ├─ build and test ─ opengym-unraid:latest ─ one Unraid container
-upstream opengym-web:latest ─┘
+upstream opengym-web:latest ─┼─ build and test ─ opengym-unraid:latest ─ one Unraid container
+upstream opengym-mcp:latest ─┘
 ```
 
 ## Automatic upstream updates
@@ -110,6 +110,16 @@ if later registrations should require an invitation.
 `BASE_PATH=/gym` supports a reverse proxy that passes its prefix through, with no trailing
 slash. Leave it empty when the proxy strips the prefix. `ORIGIN` never includes that path.
 For the full application reference, see [upstream self-hosting](https://github.com/DuarteSantos8/openGym/blob/main/docs/SELF_HOSTING.md).
+
+Optional features exposed in `templates/opengym.xml`:
+- `MCP=1`, `MCP_BACKEND`, `MCP_PORT`, `MCP_ALLOWED_ORIGINS`, and `API_TOKENS=1` enable [MCP over HTTPS](https://github.com/DuarteSantos8/openGym/blob/main/docs/MCP_REMOTE.md).
+  When `MCP_BACKEND` stays `127.0.0.1` (default), the bundled `opengym-mcp` server starts inside
+  this container as the unprivileged `node` user. To use the standalone `templates/opengym-mcp.xml`
+  (`ghcr.io/duartesantos8/opengym-mcp:latest`) container instead, place both containers on the
+  same custom Docker network, set `MCP_BACKEND` to the MCP container name (e.g. `openGym-MCP`),
+  and set `OPENGYM_API_URL` on the MCP container to `http://openGym:3000`.
+- `TRAINERS=1` enables trainers, gym leads, and gyms.
+- `LIBRARY=1` enables the community library for sharing exercises, routines, and sounds.
 
 The API keeps upstream's root/coach privilege separation; nginx workers use the nginx user.
 There is no PUID/PGID support, privileged mode, host networking or Docker socket requirement.

@@ -55,12 +55,14 @@ jobs:
         env:
           API_IMAGE: ${{ steps.upstream.outputs.api_image }}
           WEB_IMAGE: ${{ steps.upstream.outputs.web_image }}
+          MCP_IMAGE: ${{ steps.upstream.outputs.mcp_image }}
           UPSTREAM_VERSION: ${{ steps.upstream.outputs.release_version }}
           IMAGE_VERSION: ${{ steps.image.outputs.version }}
         run: |
           docker build --pull -f unraid/Dockerfile -t opengym-unraid:test \
             --build-arg OPENGYM_API_IMAGE="$API_IMAGE" \
             --build-arg OPENGYM_WEB_IMAGE="$WEB_IMAGE" \
+            --build-arg OPENGYM_MCP_IMAGE="$MCP_IMAGE" \
             --build-arg OPENGYM_VERSION="${UPSTREAM_VERSION:-latest}" \
             --build-arg VERSION="$IMAGE_VERSION" \
             --build-arg VCS_REF="$GITHUB_SHA" \

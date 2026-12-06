@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Container version="2">
+  <Name>openGym-MCP</Name>
+  <Repository>ghcr.io/duartesantos8/opengym-mcp:latest</Repository>
+  <Registry>https://github.com/DuarteSantos8/openGym/pkgs/container/opengym-mcp</Registry>
+  <Network>bridge</Network>
+  <Shell>sh</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/BieggerM/opengym-unraid/issues</Support>
+  <Project>https://github.com/DuarteSantos8/openGym</Project>
+  <ReadMe>https://github.com/DuarteSantos8/openGym/blob/main/docs/MCP_REMOTE.md</ReadMe>
+  <Overview>Standalone MCP-over-HTTPS server for openGym (ghcr.io/duartesantos8/opengym-mcp). Lets AI assistants such as Claude, ChatGPT, Gemini, and Claude Code read and change your training data through scoped API tokens or OAuth. Holds no data and needs no /data volume mount; it talks to your openGym API over HTTP. Put both openGym and openGym-MCP on the same custom Docker network so container names resolve, set Application URL to your openGym address, and set MCP=1 and MCP_BACKEND=openGym-MCP on the openGym container.</Overview>
+  <Category>Productivity:</Category>
+  <ExtraSearchTerms>opengym mcp ai assistant fitness gym workout claude chatgpt</ExtraSearchTerms>
+  <WebUI></WebUI>
+  <Icon>https://raw.githubusercontent.com/DuarteSantos8/openGym/main/frontend/public/icon-512.png</Icon>
+  <TemplateURL>https://raw.githubusercontent.com/BieggerM/opengym-unraid/main/templates/opengym-mcp.xml</TemplateURL>
+  <License>AGPL-3.0-or-later</License>
+  <Beta>true</Beta>
+  <Requires>An existing openGym container on the same custom Docker network, with MCP=1 and MCP_BACKEND set to this container's name.</Requires>
+  <Config Name="MCP HTTP port" Target="3100" Default="3100" Mode="tcp" Description="Optional host port for direct LAN access or testing (/mcp and /mcp/health). openGym proxies /mcp over the Docker network, so publishing this port is optional." Type="Port" Display="always" Required="false" Mask="false">3100</Config>
+  <Config Name="openGym API URL" Target="OPENGYM_API_URL" Default="http://openGym:3000" Description="Required: internal HTTP URL of the openGym API on the shared custom Docker network, e.g. http://openGym:3000 (for single-container openGym) or http://api:3000 (for Docker Compose)." Type="Variable" Display="always" Required="true" Mask="false">http://openGym:3000</Config>
+  <Config Name="Application URL" Target="ORIGIN" Default="" Description="Required: exact public URL of your openGym instance, e.g. https://gym.example.com (or http://192.168.1.10:8080 for LAN). No trailing slash. Used for OAuth discovery and browser origin checks." Type="Variable" Display="always" Required="true" Mask="false"/>
+  <Config Name="MCP port" Target="MCP_PORT" Default="3100" Description="Internal port the MCP HTTP server listens on. Must match MCP_PORT on the openGym container." Type="Variable" Display="advanced" Required="false" Mask="false">3100</Config>
+  <Config Name="Allowed browser origins" Target="MCP_ALLOWED_ORIGINS" Default="" Description="Optional comma-separated browser Origins allowed to call /mcp. Leave empty to allow Application URL (ORIGIN) only." Type="Variable" Display="advanced" Required="false" Mask="false"/>
+  <Config Name="MCP endpoint path" Target="MCP_PATH" Default="/mcp" Description="URL path the MCP server handles (default /mcp)." Type="Variable" Display="advanced" Required="false" Mask="false">/mcp</Config>
+  <Config Name="URL prefix" Target="BASE_PATH" Default="" Description="Only when openGym is hosted behind a reverse proxy that passes a prefix through (e.g. /gym, no trailing slash). Leave empty otherwise." Type="Variable" Display="advanced" Required="false" Mask="false"/>
+</Container>
